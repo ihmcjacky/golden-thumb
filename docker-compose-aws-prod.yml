@@ -1,0 +1,111 @@
+version: '2'
+services:
+    mongodb:
+        image: mongo
+        container_name: lck-quick-order-db
+        restart: "always"
+        ports:
+            - "${DB_PORT}:${DB_PORT}"
+        expose: 
+            - "${DB_PORT}"
+        environment:
+            MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+            MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+            MONGO_INITDB_DATABASE: ${MONGO_INITDB_DATABASE}
+        volumes:
+            - db-volume-lck:/data/db
+    mongo-express:
+        image: mongo-express
+        container_name: lck-quick-order-db-mgmt-server
+        restart: "always"
+        links:
+            - mongodb:mongodb
+        depends_on:
+            - mongodb
+        ports:
+            - "${ME_PORT}:${ME_PORT}"
+        environment:
+            ME_CONFIG_MONGODB_ADMINUSERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+            ME_CONFIG_MONGODB_ADMINPASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+            ME_CONFIG_BASICAUTH_USERNAME: ${USER}
+            ME_CONFIG_BASICAUTH_PASSWORD: ${ME_PWD}
+            ME_CONFIG_MONGODB_SERVER: mongodb
+    loopback:
+        image: ${DOCKER_REGISTRY}/quick-order-loopback:${VER}
+        build: 
+            context: ./
+            dockerfile: src/server/Dockerfile.prod
+        container_name: lck-quick-order-restful-server
+        environment:
+            - NODE_ENV=${NODE_ENV}
+        restart: "always"
+        links:
+            - mongodb:mongodb
+            - mongo-express:mongo-express
+        depends_on:
+            - mongodb
+            - mongo-express
+        ports:
+            - "32769:80"
+        volumes: 
+            - ./app/certbot/www:/var/www/certbot
+            - frontend-menu-volume-lck:${BACKEND_MENU_DIR}
+    frontend:
+        image: ${DOCKER_REGISTRY}/quick-order-front:${VER}
+        container_name: lck-quick-order-frontend
+        restart: "always"
+        build: 
+            context: ./
+            dockerfile: src/Dockerfile.prod
+        environment:
+            - NODE_ENV=${NODE_ENV}
+        ports:
+            - "32768:80"
+        volumes: # require to separate 2 different named volumes, because named volumes does NOT support sub-dir
+            - frontend-menu-volume-lck:${FTP_MENU_VOL_MAP}
+            - frontend-meal-volume-lck:${FTP_MEAL_VOL_MAP}
+            - ./app/certbot/www:/var/www/certbot
+    certbot:
+        image: certbot/certbot
+        volumes:
+            - ./app/certbot/www:/var/www/certbot
+            - ./certbot/conf:/etc/letsencrypt
+        entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
+    ftpdserver:
+        image: stilliard/pure-ftpd
+        container_name: lck-quick-order-ftpd
+        restart: "always"
+        ports:
+            - "21:21"
+            - "30000-30009:30000-30009"
+        volumes:
+            - frontend-menu-volume-lck:${FTP_MENU_VOL_MAP}
+            - frontend-meal-volume-lck:${FTP_MEAL_VOL_MAP}
+        environment:
+            PUBLICHOST: ${FTP_PUBLICHOST}
+            FTP_USER_NAME: ${FTP_USER_NAME}
+            FTP_USER_PASS: ${FTP_USER_PASS}
+            FTP_USER_HOME: ${FTP_USER_HOME}
+    goldenthumbStatic:
+        image: nginx:1.15-alpine
+        restart: "always"
+        container_name: goldenthumbStatic
+        ports:
+            - "80:80"
+            - "443:443"
+        expose:
+            - "80"
+        depends_on:
+            - frontend
+            - loopback
+        volumes:
+            - ./app:/usr/share/nginx/html
+            - ./app/certbot/www:/var/www/certbot
+            - ./data/nginx:/etc/nginx/conf.d
+            - ./certbot/conf:/etc/letsencrypt
+        command: "/bin/sh -c 'while :; do sleep 6h & wait $${!}; nginx -s reload; done & nginx -g \"daemon off;\"'"
+
+volumes: 
+    db-volume-lck:
+    frontend-menu-volume-lck:
+    frontend-meal-volume-lck:

@@ -1,0 +1,38 @@
+version: '3'
+services:
+    goldenthumbStatic:
+        image: nginx:1.15-alpine
+        restart: "always"
+        container_name: goldenthumbStatic
+        ports:
+            - "80:80"
+            - "443:443"
+        expose:
+            - "80"
+        volumes:
+            - ./app:/usr/share/nginx/html
+            - ./app/certbot/www:/var/www/certbot
+            - ./data/nginx:/etc/nginx/conf.d
+            - ./certbot/conf:/etc/letsencrypt
+            # - ./mysql:/var/lib/mysql
+        command: "/bin/sh -c 'while :; do sleep 6h & wait $${!}; nginx -s reload; done & nginx -g \"daemon off;\"'"
+    certbot:
+        image: certbot/certbot
+        volumes:
+            - ./app/certbot/www:/var/www/certbot
+            - ./certbot/conf:/etc/letsencrypt
+        entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
+    goldenthumbFtp:
+        image: stilliard/pure-ftpd
+        container_name: goldenthumbStatic-ftpd
+        restart: "always"
+        ports:
+            - "21:21"
+            - "30000-30009:30000-30009"
+        volumes:
+            - ./app:/app
+        environment:
+            PUBLICHOST: ${FTP_PUBLICHOST:-0.0.0.0}
+            FTP_USER_NAME: ${FTP_USER_NAME:-FTP_USERNAME}
+            FTP_USER_PASS: ${FTP_USER_PASS:-FTP_PASSWORD}
+            FTP_USER_HOME: ${FTP_USER_HOME:-/app}

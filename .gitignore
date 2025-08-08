@@ -1,0 +1,28 @@
+# Ignore common build artifacts (relative to src/goldenthumb)
+node_modules/
+/build/
+/dist/
+
+# Ignore environment files in this project folder
+.env
+*.env
+
+# Golden Thumb certbot & certificates (keep local, never commit)
+certbot/
+app/certbot/
+# Defensive patterns for any nested certbot/letsencrypt data
+**/certbot/conf/
+**/certbot/live/
+**/certbot/archive/
+**/certbot/keys/
+**/letsencrypt/
+
+# macOS / Windows metadata
+.DS_Store
+Thumbs.db
+
+# IDE/editor noise
+.vscode/
+.idea/
+*.swp
+

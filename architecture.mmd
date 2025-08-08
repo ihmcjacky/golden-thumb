@@ -1,0 +1,32 @@
+flowchart LR
+  Client[Client Browser]
+  Internet[(Internet)]
+  LS[AWS Lightsail Static IP]
+  Nginx[Nginx goldenthumbStatic Ports 80/443]
+  Frontend[Frontend SPA service frontend]
+  API[Backend API Loopback service loopback]
+  DB[MongoDB service mongodb]
+  Certbot[Certbot certbot-certs]
+  Lets[Lets Encrypt]
+
+  Client --> Internet --> LS --> Nginx
+  Nginx -->|goldenthumb.com.hk via HTTPS| Static[Static HTML usr/share/nginx/html]
+  Nginx -->|lck.goldenthumb.com.hk via HTTPS| Frontend
+  Nginx -->|api.lck.goldenthumb.com.hk via HTTPS| API
+  API --> DB
+
+  subgraph Volumes
+    subgraph CERTBOT_WEBROOT ["/var/www/certbot"]
+      ACME[ACME Webroot]
+    end
+    subgraph LETSENCRYPT ["/etc/letsencrypt"]
+      Certs[Live Certs]
+    end
+  end
+
+  Certbot <-->|renewal| Lets
+  Certbot -. mounts .-> ACME
+  Certbot -. mounts .-> Certs
+  Nginx -. reads .-> Certs
+  Nginx -. serves .-> ACME
+
